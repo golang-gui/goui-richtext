@@ -6,7 +6,9 @@ require (
 	github.com/golang-gui/goui v0.8.2
 	github.com/golang-gui/goui-sourceview v0.6.1
 	github.com/rivo/uniseg v0.4.7
+	github.com/yuin/goldmark v1.8.6
 	golang.org/x/image v0.24.0
+	golang.org/x/net v0.35.0
 )
 
 require (

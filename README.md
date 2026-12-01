@@ -9,10 +9,17 @@ The library edits structured documents directly. Hosts can use
 
 | Package | Purpose |
 | --- | --- |
-| `github.com/golang-gui/goui-richtext/csscolor` | Parse and format sRGB CSS color values |
 | `github.com/golang-gui/goui-richtext/document` | Document tree, selections and edit history |
 | `github.com/golang-gui/goui-richtext/richtext` | Imperative GOUI editor and editor-owned commands |
 | `github.com/golang-gui/goui-richtext/ui` | Declarative editor view and aliases for document types |
+| `github.com/golang-gui/goui-richtext/markdown` | CommonMark and GFM conversion, editing output and source maps |
+| `github.com/golang-gui/goui-richtext/html` | HTML body conversion and document shell preservation |
+| `github.com/golang-gui/goui-richtext/csscolor` | Parse and format sRGB CSS color values |
+
+The format packages work directly with `document.Document` and can be used
+without a desktop. Both expose `Parse` and `Export`. Use `html.ParseFile` to
+retain the doctype, head and wrapper around an HTML body. Unsupported HTML is
+retained as source.
 
 ## Run the example
 
@@ -35,6 +42,13 @@ blocks use the language tokenizers and schemes from GOUI SourceView.
 ```sh
 GOWORK=off go test ./...
 GOWORK=off go vet ./...
+```
+
+The interchange probe can compare Markdown and HTML round trips against a
+separately downloaded CommonMark corpus.
+
+```sh
+go run ./tests/interchange -corpus /path/to/spec.json
 ```
 
 ## License
