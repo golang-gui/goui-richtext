@@ -117,6 +117,7 @@ func main() {
 		panic(err)
 	}
 	exact, normalized, htmlNormalized, failed, referenceDifferent, goldenDifferent := 0, 0, 0, 0, 0, 0
+	markdownFailed, modelHTMLFailed := 0, 0
 	for _, c := range cases {
 		d, err := markdown.Parse([]byte(c.Markdown))
 		if err != nil {
@@ -150,10 +151,11 @@ func main() {
 		if err != nil {
 			panic(err)
 		}
-		if richSemantic(before) != richSemantic(nativeHTML) {
+		caseFailed := false
+		if !modelHTMLMatches(before, nativeHTML, d) {
 			fmt.Printf("FAIL model HTML %d %s\ninput: %s\nmodel: %s\n", c.Example, c.Section, c.Markdown, nativeHTML)
-			failed++
-			continue
+			modelHTMLFailed++
+			caseFailed = true
 		}
 		if *reference != "" {
 			convert := func(src string) string {
@@ -173,8 +175,7 @@ func main() {
 			}
 			if !disagree && richSemantic(original) != richSemantic(changed) {
 				fmt.Printf("FAIL cmark roundtrip %d %s\ninput: %s\noutput: %s\n", c.Example, c.Section, c.Markdown, out)
-				failed++
-				continue
+				caseFailed = true
 			}
 		}
 		switch result {
@@ -188,11 +189,16 @@ func main() {
 			fmt.Printf("NORMALIZED HTML vocabulary/flow: %d %s\n", c.Example, c.Section)
 		default:
 			fmt.Printf("FAIL %d %s\ninput: %s\noutput: %s\n", c.Example, c.Section, c.Markdown, out)
+			markdownFailed++
+			caseFailed = true
+		}
+		if caseFailed {
 			failed++
 		}
 
 	}
-	fmt.Printf("total=%d exact=%d normalized_duplicate_marks=%d normalized_html=%d reference_differences=%d golden_profile_differences=%d failed=%d\n", len(cases), exact, normalized, htmlNormalized, referenceDifferent, goldenDifferent, failed)
+	fmt.Printf("total=%d exact=%d normalized_duplicate_marks=%d normalized_html=%d reference_differences=%d golden_profile_differences=%d markdown_failed=%d model_html_failed=%d failed=%d\n",
+		len(cases), exact, normalized, htmlNormalized, referenceDifferent, goldenDifferent, markdownFailed, modelHTMLFailed, failed)
 	if len(cases) == 0 || failed > 0 {
 		os.Exit(1)
 	}
