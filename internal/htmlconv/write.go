@@ -76,6 +76,12 @@ func marks(n document.Node, a, b int, escapeURLs bool) []mark {
 	return out
 }
 
+const softBreakEntity = "&#10;"
+
+// In preserved whitespace, the data value keeps the LF and the visible text
+// supplies a literal space.
+const softBreakHTML = `<data value="` + softBreakEntity + `"> </data>`
+
 // Inline emits normalized HTML from the same mark set used by native painting.
 func Inline(n document.Node) string {
 	return writeInline(n, true)
@@ -96,6 +102,10 @@ func writeInline(n document.Node, escapeURLs bool) string {
 	hard := map[int]bool{}
 	for _, p := range n.HardBreaks {
 		hard[p] = true
+	}
+	softBreak := softBreakEntity
+	if strings.ContainsRune(n.Text, '\n') && needsPreservedSpace(n.Text) {
+		softBreak = softBreakHTML
 	}
 	var out strings.Builder
 	var stack []mark
@@ -132,18 +142,19 @@ func writeInline(n document.Node, escapeURLs bool) string {
 			continue
 		}
 		for at := a; at < b; {
-			if n.Text[at] == '\n' && hard[at] {
+			lf := strings.IndexByte(n.Text[at:b], '\n')
+			if lf < 0 {
+				out.WriteString(escapeText(n.Text[at:b]))
+				break
+			}
+			end := at + lf
+			out.WriteString(escapeText(n.Text[at:end]))
+			if hard[end] {
 				out.WriteString("<br>")
-				at++
-				continue
+			} else {
+				out.WriteString(softBreak)
 			}
-			end := at + 1
-			for end < b && !(n.Text[end] == '\n' && hard[end]) {
-				end++
-			}
-			value := strings.ReplaceAll(escapeText(n.Text[at:end]), "\n", "&#10;")
-			out.WriteString(value)
-			at = end
+			at = end + 1
 		}
 	}
 	for j := len(stack) - 1; j >= 0; j-- {
@@ -313,8 +324,14 @@ func alignmentAttribute(a document.Alignment) string {
 
 func presentationAttributes(n document.Node) string {
 	attrs := alignmentAttribute(n.Alignment)
-	if strings.ContainsAny(n.Text, "\t\n") || strings.Contains(n.Text, "  ") || strings.HasPrefix(n.Text, " ") || strings.HasSuffix(n.Text, " ") {
+	if needsPreservedSpace(n.Text) {
 		attrs += attribute("style", "white-space: pre-wrap")
 	}
 	return attrs
+}
+
+func needsPreservedSpace(text string) bool {
+	return strings.ContainsRune(text, '\t') || strings.Contains(text, "  ") ||
+		strings.Contains(text, " \n") || strings.Contains(text, "\n ") ||
+		strings.Contains(text, "\n\n") || strings.Trim(text, " \n") != text
 }

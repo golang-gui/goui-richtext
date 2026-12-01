@@ -41,6 +41,67 @@ func TestFormattingWhitespaceAndEntities(t *testing.T) {
 		t.Fatalf("entities decoded twice: %q", plain.Text)
 	}
 }
+
+func TestExportSeparatesSoftAndHardBreakPresentation(t *testing.T) {
+	const soft = `<data value="&#10;"> </data>`
+	for _, tc := range []struct {
+		name, source, want string
+	}{
+		{"soft paragraph", "foo\nbaz\n", "<p>foo&#10;baz</p>\n"},
+		{"hard paragraph", "foo  \nbaz\n", "<p>foo<br>baz</p>\n"},
+		{"heading", "first\nsecond\n===\n", "<h1>first&#10;second</h1>\n"},
+		{"tight list", "- first\n  second\n", "<ul>\n<li>first&#10;second</li>\n</ul>\n"},
+		{"formatted and spaced", `<p style="white-space: pre-wrap"> <b>甲&#10;乙  丙<br>丁</b> </p>`,
+			`<p style="white-space: pre-wrap"> <strong>甲` + soft + "乙  丙<br>丁</strong> </p>\n"},
+		{"consecutive soft breaks", `<p style="white-space: pre-wrap">a&#10;&#10;b</p>`,
+			`<p style="white-space: pre-wrap">a` + soft + soft + "b</p>\n"},
+		{"aligned table cell", `<table><tr><td align="right" style="white-space: pre-wrap">a&#10;b  c<br>d</td></tr></table>`,
+			"<table>\n<tr>" + `<td align="right" style="white-space: pre-wrap">a` + soft + "b  c<br>d</td></tr>\n</table>\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d, err := markdown.Parse([]byte(tc.source))
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := htmlformat.Export(d)
+			if err != nil || out != tc.want {
+				t.Fatalf("HTML got %q, want %q, error %v", out, tc.want, err)
+			}
+			again := parse(t, out)
+			if !markdown.EditingEquivalent(d, again) {
+				t.Fatalf("HTML round trip changed the model\nbefore: %+v\nafter: %+v", d.Project().Leaves, again.Project().Leaves)
+			}
+		})
+	}
+}
+
+func TestNewlineReferenceUsesNormalWhitespaceFlow(t *testing.T) {
+	n := parse(t, `<p>&#10;alpha&#10;<strong> beta</strong> &amp;#10;<br>&#10;tail&#10;</p>`).Children[0]
+	const want = "alpha\nbeta &#10;\ntail"
+	if n.Text != want || !reflect.DeepEqual(n.HardBreaks, []int{len("alpha\nbeta &#10;")}) {
+		t.Fatalf("normal HTML whitespace changed: %+v", n)
+	}
+	if !document.HasAttr(n.Spans, len("alpha\n"), len("alpha\nbeta"), document.AttrBold) {
+		t.Fatalf("soft break displaced the bold range: %+v", n.Spans)
+	}
+}
+
+func TestAlignedMarkdownKeepsSoftBreakProjection(t *testing.T) {
+	const source = `<p align="center" style="white-space: pre-wrap">a&#10;b<br>c</p>`
+	before, err := markdown.ParseEditing([]byte(source))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := markdown.ExportEditingCanonical(before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := markdown.ParseEditing([]byte(out))
+	if err != nil || !markdown.EditingEquivalent(before, after) {
+		t.Fatalf("aligned Markdown changed the model: %q %+v %v", out, after, err)
+	}
+}
+
 func TestUnknownRegionsRemainSource(t *testing.T) {
 	for _, src := range []string{"<div class=\"custom\"><b>text</b></div>", "<script>window.alert('never execute')</script>", "<table><tr><td colspan=\"2\">x</td></tr></table>", "<p><b>unclosed</p>", "<!-- comment -->"} {
 		d := parse(t, src)
@@ -238,6 +299,13 @@ func TestCodeInfoAndShellSourceDoNotLoseMetadata(t *testing.T) {
 </code></pre>`)
 	if d.Children[0].Info != "go & options" {
 		t.Fatal(d)
+	}
+	body, err := htmlformat.Export(d)
+	if err != nil || !strings.Contains(body, `<code class="language-go" title="go &amp; options">`) {
+		t.Fatalf("HTML lost the fence information: %q (%v)", body, err)
+	}
+	if got := parse(t, body).Children[0]; got.Info != d.Children[0].Info || got.Text != d.Children[0].Text {
+		t.Fatalf("HTML changed the fence information or body: %+v", got)
 	}
 	md, err := markdown.Export(d)
 	if err != nil {

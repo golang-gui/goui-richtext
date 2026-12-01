@@ -369,7 +369,7 @@ func inlineTag(name string) bool {
 type inlineBuilder struct {
 	node         document.Node
 	preserve     bool
-	pendingSpace bool
+	pendingSpace string
 	pendingMark  document.Span
 	markupDepth  int
 }
@@ -381,17 +381,36 @@ func (b *inlineBuilder) text(s string, sp document.Span) {
 	}
 	for _, r := range s {
 		if r == ' ' || r == '\t' || r == '\n' || r == '\r' || r == '\f' {
-			if !b.pendingSpace {
-				b.pendingMark = sp
-			}
-			b.pendingSpace = b.node.Text != "" && !strings.HasSuffix(b.node.Text, "\n")
+			b.space(" ", sp)
 			continue
 		}
-		if b.pendingSpace {
-			b.append(" ", b.pendingMark)
-			b.pendingSpace = false
-		}
+		b.flush()
 		b.append(string(r), sp)
+	}
+}
+
+func (b *inlineBuilder) space(value string, sp document.Span) {
+	if b.pendingSpace == "" && b.node.Text != "" && !strings.HasSuffix(b.node.Text, "\n") {
+		b.pendingSpace, b.pendingMark = value, sp
+	}
+}
+
+func (b *inlineBuilder) sourceText(src string, n *element, sp document.Span) {
+	spelling := raw(src, n)
+	if b.preserve || !strings.ContainsRune(n.text, '\n') || !strings.Contains(spelling, softBreakEntity) {
+		b.text(n.text, sp)
+		return
+	}
+	// A newline reference in ordinary flow is collapsible whitespace. Keep
+	// its LF when it supplies the space between two visible runs.
+	for {
+		part, rest, found := strings.Cut(spelling, softBreakEntity)
+		b.text(html.UnescapeString(part), sp)
+		if !found {
+			return
+		}
+		b.space("\n", sp)
+		spelling = rest
 	}
 }
 func (b *inlineBuilder) append(s string, sp document.Span) {
@@ -403,21 +422,21 @@ func (b *inlineBuilder) append(s string, sp document.Span) {
 	sp.End = len(b.node.Text)
 	b.node.Spans = append(b.node.Spans, sp)
 }
-func (b *inlineBuilder) flush(sp document.Span) {
-	if b.pendingSpace {
-		b.append(" ", b.pendingMark)
-		b.pendingSpace = false
+func (b *inlineBuilder) flush() {
+	if b.pendingSpace != "" {
+		b.append(b.pendingSpace, b.pendingMark)
+		b.pendingSpace = ""
 	}
 }
 func (b *inlineBuilder) object(in document.Inline, sp document.Span) {
-	b.flush(sp)
+	b.flush()
 	in.Offset = len(b.node.Text)
 	b.node.Inlines = append(b.node.Inlines, in)
 	b.append(document.ObjectText, sp)
 }
 func (b *inlineBuilder) visit(src string, n *element, sp document.Span) {
 	if n.textNode {
-		b.text(n.text, sp)
+		b.sourceText(src, n, sp)
 		return
 	}
 	if n.name == "code" && attr(n, "data-markdoc-raw") == "true" && attrsOnly(n, "data-markdoc-raw") {
@@ -481,6 +500,11 @@ func (b *inlineBuilder) visit(src string, n *element, sp document.Span) {
 		valid = attrsOnly(n, "datetime", "title")
 		retainMarkup = true
 	case "data":
+		if attr(n, "value") == "\n" && attrsOnly(n, "value") && len(n.children) == 1 && n.children[0].text == " " {
+			b.flush()
+			b.append("\n", sp)
+			return
+		}
 		valid = attrsOnly(n, "value", "title")
 		retainMarkup = true
 	case "code":
@@ -509,7 +533,7 @@ func (b *inlineBuilder) visit(src string, n *element, sp document.Span) {
 		valid = false
 	case "br":
 		if attrsOnly(n) {
-			b.pendingSpace = false
+			b.pendingSpace = ""
 			b.node.HardBreaks = append(b.node.HardBreaks, len(b.node.Text))
 			b.append("\n", sp)
 			return
@@ -527,7 +551,7 @@ func (b *inlineBuilder) visit(src string, n *element, sp document.Span) {
 	}
 	if retainMarkup {
 		before := *b
-		b.flush(parentMarks)
+		b.flush()
 		start, depth := len(b.node.Text), b.markupDepth
 		b.markupDepth++
 		for _, c := range n.children {
