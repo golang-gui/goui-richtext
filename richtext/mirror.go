@@ -5,6 +5,12 @@ import (
 	"github.com/golang-gui/goui/gui/textedit"
 )
 
+// SetEditPlanner allows the host to supply structural edits for this editor.
+func (d *Editor) SetEditPlanner(planner document.EditPlanner) {
+	d.editPlanner = planner
+	d.model.SetEditPlanner(planner)
+}
+
 // SetHistory allows the host to share undo/redo with another editing surface.
 func (d *Editor) SetHistory(history document.History) {
 	d.model.SetHistory(history)

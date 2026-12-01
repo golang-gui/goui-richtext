@@ -42,6 +42,7 @@ type Editor struct {
 	gui.WidgetBase
 
 	model         *document.Editor
+	editPlanner   document.EditPlanner
 	projection    document.Projection
 	composition   *renderedDocument
 	readOnly      bool

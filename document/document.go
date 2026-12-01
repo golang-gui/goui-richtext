@@ -80,13 +80,17 @@ func (d Document) Clone() Document { return Document{Children: cloneNodes(d.Chil
 
 // New assigns missing identities, validates structure and copies all inputs.
 func New(nodes ...Node) (Document, error) {
+	d, _, err := newDocument(nodes, 0)
+	return d, err
+}
+
+func newDocument(nodes []Node, seq uint64) (Document, uint64, error) {
 	d := Document{Children: cloneNodes(nodes)}
 	if len(d.Children) == 0 {
 		d.Children = []Node{{Kind: Paragraph}}
 	}
 	// An item can begin with a nested list in Markdown/HTML. Keep an editable
 	// empty parent line so its marker, caret and children remain distinct.
-	var seq uint64
 	var visit func([]Node)
 	visit = func(ns []Node) {
 		for i := range ns {
@@ -108,7 +112,7 @@ func New(nodes ...Node) (Document, error) {
 		}
 	}
 	visit(d.Children)
-	return d, d.Validate()
+	return d, seq, d.Validate()
 }
 
 func (d Document) Validate() error {

@@ -41,25 +41,18 @@ type Editor struct {
 	external        History
 	historyBoundary bool
 	lastLeafEdit    *LeafEdit
+	editPlanner     EditPlanner
 }
 
 func NewEditor(d Document) (*Editor, error) {
-	d, err := New(d.Children...)
+	d, seq, err := newDocument(d.Children, 0)
 	if err != nil {
 		return nil, err
 	}
-	e := &Editor{doc: d}
+	e := &Editor{doc: d, seq: seq}
 	p := d.Project()
 	e.projection = p
 	e.sel = Selection{p.Position(0), p.Position(0)}
-	var walk func([]Node)
-	walk = func(ns []Node) {
-		for _, n := range ns {
-			e.seq = max(e.seq, n.ID)
-			walk(n.Children)
-		}
-	}
-	walk(d.Children)
 	e.pending = e.adjacentMarks()
 	return e, nil
 }
@@ -611,8 +604,15 @@ func replacementContainer(root, text Node) Node {
 // meaning. Newlines are hard breaks; Enter's structural split is separate.
 func (e *Editor) InsertText(text string, coalesce bool) error {
 	text = normalizeText(text)
-	if text == "" && e.sel.Empty() {
-		return nil
+	if text == "" {
+		if e.sel.Empty() {
+			return nil
+		}
+		if e.sel.Anchor.Node != e.sel.Caret.Node {
+			if handled, err := e.planEdit(EditDeleteSelection); handled {
+				return err
+			}
+		}
 	}
 	coalesce = coalesce && e.sel.Empty() && !strings.ContainsRune(text, '\n')
 	if coalesce {
@@ -750,6 +750,15 @@ func (e *Editor) Delete(forward bool) error {
 	i := findLeaf(p, e.sel.Caret.Node)
 	l := p.Leaves[i]
 	off := e.sel.Caret.Offset
+	if e.editPlanner != nil && (forward && off == len(l.Node.Text) || !forward && off == 0) {
+		action := EditBackspace
+		if forward {
+			action = EditDelete
+		}
+		if handled, err := e.planEdit(action); handled {
+			return err
+		}
+	}
 	if l.Node.Kind == Rule {
 		return e.change(false, func(d *Document, s *Selection) error {
 			d.Children = removeNodes(d.Children, map[uint64]bool{l.Node.ID: true})
@@ -850,6 +859,9 @@ func splitNode(n Node, off int, id uint64) (Node, Node) {
 }
 
 func (e *Editor) Split() error {
+	if handled, err := e.planEdit(EditSplit); handled {
+		return err
+	}
 	if handled, err := e.splitRootAtEnd(); handled {
 		return err
 	}

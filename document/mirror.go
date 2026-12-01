@@ -45,7 +45,7 @@ func (e *Editor) SetHistory(history History) {
 // Hosts using this method own history via SetHistory; otherwise local history
 // is cleared, as it no longer describes the externally supplied contents.
 func (e *Editor) ApplyDocument(doc Document) error {
-	next, err := New(doc.Children...)
+	next, seq, err := newDocument(doc.Children, 0)
 	if err != nil {
 		return err
 	}
@@ -67,14 +67,7 @@ func (e *Editor) ApplyDocument(doc Document) error {
 	e.doc, e.projection, e.sel = next, p, sel
 	e.lastLeafEdit = nil
 	e.pending = e.adjacentMarks()
-	var identify func([]Node)
-	identify = func(nodes []Node) {
-		for _, n := range nodes {
-			e.seq = max(e.seq, n.ID)
-			identify(n.Children)
-		}
-	}
-	identify(next.Children)
+	e.seq = max(e.seq, seq)
 	e.revision++
 	e.group = false
 	if e.external == nil {

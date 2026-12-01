@@ -177,6 +177,7 @@ func (d *Editor) SetDocument(doc document.Document) error {
 	if d.Destroyed() {
 		return errors.New("richtext: destroyed")
 	}
+	state.SetEditPlanner(d.editPlanner)
 	d.model = state
 	d.images = nil
 	d.imageDimensions = nil
