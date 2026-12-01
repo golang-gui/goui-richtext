@@ -9,6 +9,7 @@ The library edits structured documents directly. Hosts can use
 
 | Package | Purpose |
 | --- | --- |
+| `github.com/golang-gui/goui-richtext/csscolor` | Parse and format sRGB CSS color values |
 | `github.com/golang-gui/goui-richtext/document` | Document tree, selections and edit history |
 | `github.com/golang-gui/goui-richtext/richtext` | Imperative GOUI editor and editor-owned commands |
 | `github.com/golang-gui/goui-richtext/ui` | Declarative editor view and aliases for document types |

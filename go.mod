@@ -6,6 +6,7 @@ require (
 	github.com/golang-gui/goui v0.8.2
 	github.com/golang-gui/goui-sourceview v0.6.1
 	github.com/rivo/uniseg v0.4.7
+	golang.org/x/image v0.24.0
 )
 
 require (
@@ -17,7 +18,6 @@ require (
 	github.com/golang-gui/rasterx v0.1.0 // indirect
 	github.com/golang-gui/scanFT v0.1.0 // indirect
 	github.com/xuges/gothread v0.0.1 // indirect
-	golang.org/x/image v0.24.0 // indirect
 	golang.org/x/sys v0.30.0 // indirect
 	golang.org/x/text v0.22.0 // indirect
 )
