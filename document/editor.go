@@ -585,15 +585,11 @@ func (e *Editor) replaceProjected(d *Document, sel *Selection, text string, p Pr
 		n.HardBreaks = nil
 	}
 	if ri > li {
-		joinedLists := text == "" && li+1 == ri && a.Offset == len(left.Node.Text) && b.Offset == 0 &&
-			joinOrderedListsAcrossParagraph(d, left, right)
-		if !joinedLists {
-			ids := map[uint64]bool{}
-			for i := li + 1; i <= ri; i++ {
-				ids[p.Leaves[i].Node.ID] = true
-			}
-			d.Children = removeNodes(d.Children, ids)
+		ids := map[uint64]bool{}
+		for i := li + 1; i <= ri; i++ {
+			ids[p.Leaves[i].Node.ID] = true
 		}
+		d.Children = removeNodes(d.Children, ids)
 	}
 	*sel = Selection{Position{n.ID, a.Offset + len(text)}, Position{n.ID, a.Offset + len(text)}}
 	return nil
@@ -615,13 +611,8 @@ func replacementContainer(root, text Node) Node {
 // meaning. Newlines are hard breaks; Enter's structural split is separate.
 func (e *Editor) InsertText(text string, coalesce bool) error {
 	text = normalizeText(text)
-	if text == "" {
-		if e.sel.Empty() {
-			return nil
-		}
-		if handled, err := e.deleteSelectedTaskListGap(); handled {
-			return err
-		}
+	if text == "" && e.sel.Empty() {
+		return nil
 	}
 	coalesce = coalesce && e.sel.Empty() && !strings.ContainsRune(text, '\n')
 	if coalesce {
@@ -740,9 +731,6 @@ func (e *Editor) Preview(text string) (Document, Selection, error) {
 func (e *Editor) Delete(forward bool) error {
 	if !e.sel.Empty() {
 		return e.InsertText("", false)
-	}
-	if handled, err := e.deleteTaskListGap(forward); handled {
-		return err
 	}
 	if !forward {
 		if handled, err := e.deleteLeadingEmptyParagraph(); handled {
@@ -921,14 +909,11 @@ func (e *Editor) split(d *Document, s *Selection) error {
 				container := nodeAt(d, r.path)
 				start := container.Start
 				restart := container.Kind == OrderedList && r.last+1 < len(container.Children)
-				if restart && r.first > 0 && container.Children[r.first-1].Task != NotTask && container.Children[r.last+1].Task != NotTask {
-					// Keep the two parts of a numbered task list eligible to rejoin.
-					start += r.first
-				}
 				if err := e.unwrap(d, r.path, r.first, r.last, []Node{n}); err != nil {
 					return err
 				}
-				// Ordinary ordered lists restart on the right, following Typora.
+				// Exiting an empty item splits the editing group. Typora starts
+				// the right ordered group at the original group's start value.
 				parent := childrenAt(d, r.path[:len(r.path)-1])
 				for i := range *parent {
 					group := &(*parent)[i]
