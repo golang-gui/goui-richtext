@@ -1,0 +1,6 @@
+github.com/goexlib/mathx v0.0.1 h1:6BWbJW+UYM6K5LrqnY8wK3wLobyO+71wEXGIur9hwmY=
+github.com/goexlib/mathx v0.0.1/go.mod h1:YifTEUIIVf2VJaclxuiRJENt24Njb0onUKjkjinit38=
+github.com/golang-gui/goui v0.8.2 h1:j1MSyXEILonMaeSrB6mtTah4p4pLECrr60QIfHNZF7A=
+github.com/golang-gui/goui v0.8.2/go.mod h1:q22tiIgNc4RUoK0DexM6n4eNOjCKT9s/pZPUt571hlk=
+github.com/rivo/uniseg v0.4.7 h1:WUdvkW8uEhrYfLC4ZzdpI2ztxP1I582+49Oc5Mq64VQ=
+github.com/rivo/uniseg v0.4.7/go.mod h1:FN3SvrM+Zdj16jyLfmOkMNblXMcoc8DfTHruCPUcx88=
