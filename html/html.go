@@ -23,3 +23,13 @@ func Export(d document.Document) (string, error) {
 	}
 	return htmlconv.Blocks(d.Children), nil
 }
+
+// ExportBlock serializes a single valid document root for insertion into an
+// existing body. A blank paragraph emits <p></p>. The result adds no separator.
+func ExportBlock(n document.Node) (string, error) {
+	d := document.Document{Children: []document.Node{n}}
+	if err := d.Validate(); err != nil {
+		return "", err
+	}
+	return htmlconv.Block(n), nil
+}

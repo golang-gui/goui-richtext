@@ -16,6 +16,13 @@ type File struct {
 	metadata       bool
 }
 
+// BodyRange returns the byte bounds of the editable body in src.
+// Fragments and source without a valid shell use the entire input.
+func BodyRange(src string) (start, end int) {
+	_, prefix, suffix, _ := htmlconv.SplitFile(src)
+	return len(prefix), len(src) - len(suffix)
+}
+
 // ParseFile imports the body and retains doctype, head and wrapper attributes.
 func ParseFile(src []byte) (File, error) {
 	if !utf8.Valid(src) {

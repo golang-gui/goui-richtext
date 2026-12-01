@@ -262,3 +262,51 @@ func TestCodeInfoAndShellSourceDoNotLoseMetadata(t *testing.T) {
 		t.Fatal("visible outer content was hidden", out, err)
 	}
 }
+
+func TestBodyRangePreservesSourceByteOffsets(t *testing.T) {
+	for _, tc := range []struct {
+		prefix, body, suffix string
+	}{
+		{"<!doctype html><html><head><title>标题</title></head><body>", "\r\n<p>正文 🙂</p>\r\n", "</body></html>\r\n"},
+		{"<body class=\"note\">", "", "</body>"},
+		{"", "<p>fragment</p>", ""},
+		{"", "<p>outside</p><body>text</body>", ""},
+		{"", "<html><head></head><body>unclosed", ""},
+	} {
+		src := tc.prefix + tc.body + tc.suffix
+		start, end := htmlformat.BodyRange(src)
+		if start != len(tc.prefix) || end != len(tc.prefix)+len(tc.body) {
+			t.Fatalf("body range for %q is [%d, %d)", src, start, end)
+		}
+	}
+}
+
+func TestExportBlockRetainsExplicitEmptyAndLiteralBlocks(t *testing.T) {
+	const literal = "<unknown>source</unknown>\n"
+	d, err := document.New(document.Node{Kind: document.Paragraph}, document.Node{Kind: document.HTMLBlock, Text: literal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{"<p></p>", literal} {
+		if got, err := htmlformat.ExportBlock(d.Children[i]); err != nil || got != want {
+			t.Fatalf("export block %d: got %q, want %q, error %v", i, got, want, err)
+		}
+	}
+	invalid := parse(t, "<table><tr><td>text</td></tr></table>").Children[0]
+	invalid.Alignments = nil
+	if _, err := htmlformat.ExportBlock(invalid); err == nil {
+		t.Fatal("export accepted a table with missing column alignments")
+	}
+}
+
+func TestPlainTextAndInlineTextProjectTheSameLabel(t *testing.T) {
+	const src = `<h2>&lt;b&gt;  <strong>标题</strong><br/> <!-- omitted --><img src="a.png" alt="图标 &amp;"> &amp;#65311;</h2>`
+	const want = "<b> 标题 图标 & &#65311;"
+	if got := htmlformat.PlainText(src); got != want {
+		t.Fatalf("plain text %q, want %q", got, want)
+	}
+	n := parse(t, strings.Replace(src, "<!-- omitted -->", "", 1)).Children[0]
+	if got := htmlformat.InlineText(n); got != want {
+		t.Fatalf("inline text %q, want %q", got, want)
+	}
+}
