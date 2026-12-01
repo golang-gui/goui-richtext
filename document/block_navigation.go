@@ -154,7 +154,8 @@ func (e *Editor) blockStartBackspace() blockBackspace {
 			return backspaceNone
 		case ListItem:
 			if firstIn(depth) {
-				if leaf.Path[depth] > 0 {
+				// Removing a number lifts the item into the surrounding prose.
+				if leaf.Path[depth] > 0 && leaf.Ancestors[depth-1].Kind != OrderedList {
 					return backspaceListJoin
 				}
 				return backspaceList

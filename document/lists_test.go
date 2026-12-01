@@ -31,6 +31,73 @@ func assertTree(t *testing.T, got Document, want ...Node) {
 	}
 }
 
+func TestDeleteTaskListGapRejoinsItems(t *testing.T) {
+	for _, tc := range []struct {
+		name                string
+		anchor, caret, want int
+		forward, cut        bool
+	}{
+		{"backspace in gap", 1, 1, 0, false, false},
+		{"delete in gap", 1, 1, 2, true, false},
+		{"delete from left", 0, 0, 0, true, false},
+		{"backspace from right", 2, 2, 2, false, false},
+		{"selected gap", 0, 2, 2, true, false},
+		{"cut gap with reverse selection", 2, 0, 2, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			first, second, third := item(paragraph("first")), item(paragraph("second")), item(paragraph("third"))
+			first.Task, second.Task, third.Task = TaskChecked, TaskUnchecked, TaskChecked
+			e := editorFor(t, Node{Kind: Quote, Children: []Node{bullet(first, second, third)}})
+			original := e.Document()
+			selectLeaf(t, e, 0, 5, 5)
+			must(t, e.Split())
+			must(t, e.Split())
+			leaves := e.Projection().Leaves
+			pos := func(i int) Position {
+				var offset int
+				if i == 0 {
+					offset = len(leaves[i].Node.Text)
+				}
+				return Position{Node: leaves[i].Node.ID, Offset: offset}
+			}
+			sel := Selection{Anchor: pos(tc.anchor), Caret: pos(tc.caret)}
+			must(t, e.SetSelection(sel))
+			separated := e.Document()
+			if tc.cut {
+				must(t, e.InsertText("", false))
+			} else {
+				must(t, e.Delete(tc.forward))
+			}
+			want := Selection{Anchor: pos(tc.want), Caret: pos(tc.want)}
+			if !reflect.DeepEqual(e.Document(), original) || e.Selection() != want {
+				t.Fatal("gap deletion did not restore one list with the original tasks", e.Document(), e.Selection())
+			}
+			if !e.Undo() || !reflect.DeepEqual(e.Document(), separated) || e.Selection() != sel ||
+				!e.Redo() || !reflect.DeepEqual(e.Document(), original) || e.Selection() != want {
+				t.Fatal("undo/redo did not restore the complete split or merged state")
+			}
+		})
+	}
+}
+
+func TestDeleteTaskListGapBesideEmptyTask(t *testing.T) {
+	left, right := item(paragraph("")), item(paragraph(""))
+	left.Task, right.Task = TaskChecked, TaskUnchecked
+	e := editorFor(t, bullet(left), paragraph(""), paragraph(""), bullet(right))
+	selectLeaf(t, e, 0, 0, 0)
+	must(t, e.Delete(true))
+	assertTree(t, e.Document(), bullet(left), paragraph(""), bullet(right))
+	must(t, e.Delete(true))
+	assertTree(t, e.Document(), bullet(left, right))
+	if !e.Undo() {
+		t.Fatal("gap deletion did not undo")
+	}
+	leaves := e.Projection().Leaves
+	must(t, e.SetSelection(Selection{Position{Node: leaves[0].Node.ID}, Position{Node: leaves[2].Node.ID}}))
+	must(t, e.Delete(true))
+	assertTree(t, e.Document(), paragraph(""))
+}
+
 func TestIndentSelectionMovesConsecutiveItemsAndRestoresFullHistory(t *testing.T) {
 	for _, reverse := range []bool{false, true} {
 		t.Run(map[bool]string{false: "forward", true: "reverse"}[reverse], func(t *testing.T) {

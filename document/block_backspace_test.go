@@ -144,7 +144,7 @@ func TestBackspaceListItemsKeepsNumberingAndContents(t *testing.T) {
 						want = append(want, tail)
 					}
 					want = append(want, paragraph("after"))
-					if index > 0 {
+					if index > 0 && kind == BulletList {
 						joined := list
 						joined.Children = cloneNodes(list.Children)
 						joined.Children[index-1].Children = append(joined.Children[index-1].Children, joined.Children[index].Children...)
@@ -176,10 +176,7 @@ func TestBackspaceNestedListLiftsOneLevel(t *testing.T) {
 		if nestedIndex == 0 {
 			structuralBackspace(t, e, ordered(4, item(paragraph("parent"), paragraph("a"), ordered(9, item(paragraph("b")), item(paragraph("c"))), paragraph("continuation")), item(paragraph("next"))))
 		} else {
-			nested := ordered(8, item(paragraph("a"), paragraph("b")), item(paragraph("c")))
-			nested.Tight = false
-			nested.Children[1].BlankBefore = true
-			structuralBackspace(t, e, ordered(4, item(paragraph("parent"), nested, paragraph("continuation")), item(paragraph("next"))))
+			structuralBackspace(t, e, ordered(4, item(paragraph("parent"), ordered(8, item(paragraph("a"))), paragraph("b"), ordered(10, item(paragraph("c"))), paragraph("continuation")), item(paragraph("next"))))
 		}
 	}
 }
